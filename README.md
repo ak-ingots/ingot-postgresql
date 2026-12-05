@@ -8,12 +8,122 @@
 <!-- Links must be absolute: this README also renders on PyPI. -->
 
 PostgreSQL for Ingots applications: the backend of
-[ingot-sql](https://github.com/ak-ingots/ingot-sql), whose databases,
-transactions, statements and errors an application writes against. An addon
-of [Ingots](https://github.com/ak-ingots/ingots).
+[ingot-sql](https://github.com/ak-ingots/ingot-sql) on psycopg 3, the
+standard driver of PostgreSQL in Python. An application writes against ingot-sql, its
+transactions, statements and errors, and binds PostgreSQL once. An addon of
+[Ingots](https://github.com/ak-ingots/ingots).
 
-**Status:** pre-alpha. The skeleton of the addon: its project, configs,
-settings and logging. Next, its database on the base of ingot-sql.
+**Status:** pre-alpha. The database of PostgreSQL, its pool, and the contract of
+ingot-sql passed against PostgreSQL 17.
+
+## For Consumers
+
+### Install
+
+```sh
+uv add "ingot-postgresql[binary]"   # psycopg with its libpq; [c] builds it, none takes the system's
+```
+
+### Integrate
+
+An application of Ingots has its own configs, settings, logging and project;
+each takes the class of the addon among its bases:
+
+```python
+# app/project.py
+import typing as t
+
+from ingot_postgresql import PostgresqlProject
+from ingot_postgresql.logging import PostgresqlLoggingUnit
+from ingot_postgresql.settings import PostgresqlConfigs, PostgresqlSettingsUnit
+from ingots.puer import Slot
+
+
+class AppConfigs(PostgresqlConfigs):
+    pass
+
+
+class AppSettingsUnit(PostgresqlSettingsUnit):
+    configs = Slot(AppConfigs)
+
+
+class AppLoggingUnit(PostgresqlLoggingUnit):
+    project: "AppProject"
+
+
+class AppProject(PostgresqlProject):
+    env_configs_prefix = "APP"
+    settings = Slot(AppSettingsUnit)
+    logging = Slot(AppLoggingUnit)
+```
+
+`PostgresqlProject` is the `SqlProject` of ingot-sql with PostgreSQL bound: its
+`sql.databases.default` is a `DefaultPostgresqlDatabase` of the configs
+`POSTGRESQL_DEFAULT_*`. The application runs through its own `__main__.py`:
+
+```python
+# app/__main__.py
+import sys
+
+from ingots.defaults.cli import CommandRunner
+from ingots.defaults.logging import configure_startup_logging
+
+from .project import AppProject
+
+configure_startup_logging()
+sys.exit(CommandRunner(AppProject).run())
+```
+
+```sh
+uv run python -m app settings list    # the configs, POSTGRESQL_* among them
+uv run python -m app logging info     # the loggers, ingot_postgresql among them
+```
+
+### Use
+
+The statements, the transactions, the rows and the errors are those of
+ingot-sql, [its README](https://github.com/ak-ingots/ingot-sql#readme) tells
+them:
+
+```python
+db = await self.project.sql.databases.default
+async with db.transaction() as tx:
+    await tx.execute(Sql("INSERT INTO users VALUES ({}, {})", name, age))
+```
+
+PostgreSQL adds a few of its own:
+
+- A value is bound as `%s`, by psycopg, which reads every `%` of the text:
+  the backend doubles a `%` of the text, so that it is itself.
+- A lock held by another connection is waited for
+  `POSTGRESQL_DEFAULT_LOCK_TIMEOUT` seconds, `lock_timeout` of the session,
+  then `SqlTransientError`; so is a serialization failure or a deadlock.
+- The rows of `fetch_all` are read by a cursor of the server, a named one, in
+  the transaction, a batch at a time.
+- A statement cancelled is cancelled on the server too; its connection
+  stays usable.
+- A connection that fails, refused, lost, or its password wrong, is
+  `SqlTransientError` with no code: libpq tells them apart by the text of
+  its message alone.
+- `tx.connection` is the `psycopg.AsyncConnection`.
+
+### Configs
+
+Set as environment variables with the prefix of the project
+(`APP_POSTGRESQL_DEFAULT_HOST`), in a `--configs-file` or with `--config`.
+
+| Name | Default | Meaning |
+|---|---|---|
+| `SQL_LOGGING_LEVEL` | `INFO` | the level of the logger of ingot-sql, `ingot_sql` |
+| `POSTGRESQL_LOGGING_LEVEL` | `INFO` | the level of the logger of the addon, `ingot_postgresql` |
+| `POSTGRESQL_DEFAULT_HOST` | `localhost` | the server |
+| `POSTGRESQL_DEFAULT_PORT` | `5432` | its port |
+| `POSTGRESQL_DEFAULT_USER` | `postgres` | the user to log in as |
+| `POSTGRESQL_DEFAULT_PASSWORD` | | its password, hidden in the listings |
+| `POSTGRESQL_DEFAULT_DATABASE` | `postgres` | the database to connect to |
+| `POSTGRESQL_DEFAULT_TIMEOUT` | `10.0` | the seconds to wait to connect, rounded up |
+| `POSTGRESQL_DEFAULT_LOCK_TIMEOUT` | `50.0` | the seconds to wait for a lock |
+| `POSTGRESQL_DEFAULT_POOL_SIZE` | `5` | the connections of the pool |
 
 ## Development
 

@@ -21,7 +21,17 @@ classifiers = [
     "Topic :: Database",
     "Typing :: Typed",
 ]
-dependencies = ["ingots>=0.39.0,<0.40"]
+dependencies = [
+    "ingots>=0.39.0,<0.40",
+    "ingot-sql>=0.11.0,<0.12",
+    "psycopg>=3.3,<4",
+]
+
+# The C implementation and libpq of psycopg, passed through: without one of
+# them, psycopg needs the libpq of the system.
+[project.optional-dependencies]
+binary = ["psycopg[binary]"]
+c = ["psycopg[c]"]
 
 [project.urls]
 repository = "https://github.com/ak-ingots/ingot-postgresql"
@@ -51,6 +61,7 @@ dev = [
     "flake8-pyproject",
     "isort",
     "mypy",
+    "psycopg[binary]>=3.3,<4",
 ]
 changelog = ["towncrier"]
 

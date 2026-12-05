@@ -6,6 +6,7 @@ SHELL := /bin/bash
 SRC := ingot_postgresql tests
 
 PYTHONS ?= 3.14 3.15
+EXTRAS ?= binary
 
 AGAINST ?= origin/main
 
@@ -13,7 +14,7 @@ AGAINST ?= origin/main
 ##@ Checks
 
 .PHONY: check
-check: lint test coverage wheel-test cl-check  ## Every check: lint, test, coverage, wheel-test, cl-check
+check: lint test coverage wheel-test integration cl-check  ## Every check: lint, test, coverage, wheel-test, integration, cl-check
 
 .PHONY: lint
 lint:  ## black --check, isort --check, flake8, mypy --strict
@@ -26,10 +27,21 @@ lint:  ## black --check, isort --check, flake8, mypy --strict
 test:  ## unittest on the working tree
 	uv run python -m unittest discover -s tests -t .
 
+# The database is tested on a real server: the targets below start that of
+# docker-compose.yml, and need Docker. Without it `make test` skips them.
+WITH_SERVER := trap 'docker compose down --volumes --timeout 1' EXIT; \
+	docker compose up --detach --wait --quiet-pull; \
+	export INGOT_POSTGRESQL_TEST_PORT=$${INGOT_POSTGRESQL_TEST_PORT:-15432};
+
 .PHONY: coverage
-coverage:  ## unittest on the working tree under coverage; fails below 99%
-	uv run coverage run -m unittest discover -s tests -t .
-	uv run coverage report
+coverage:  ## unittest on the working tree under coverage, with PostgreSQL; fails below 99%
+	@$(WITH_SERVER) \
+	uv run coverage run -m unittest discover -s tests -t . && uv run coverage report
+
+.PHONY: integration
+integration:  ## tests.test_server against the PostgreSQL of docker-compose.yml [INGOT_POSTGRESQL_TEST_PORT=15432]
+	@$(WITH_SERVER) \
+	uv run python -m unittest -v tests.test_server
 
 .PHONY: wheel-test
 wheel-test: all  ## unittest on the built wheel, once per interpreter in PYTHONS
@@ -41,13 +53,14 @@ wheel-test: all  ## unittest on the built wheel, once per interpreter in PYTHONS
 .PHONY: installed-test
 installed-test:
 	@test -n "$(WHEEL)" || { echo "WHEEL=path/to.whl is required"; exit 1; }
-	@for py in $(PYTHONS); do \
+	@$(WITH_SERVER) \
+	for py in $(PYTHONS); do \
 		echo "== $(notdir $(WHEEL)) on Python $$py"; \
 		tmp=$$(mktemp -d); \
 		trap 'rm -rf "$$tmp"' EXIT; \
 		uv venv --quiet --python $$py "$$tmp/venv"; \
-		uv pip install --quiet --python "$$tmp/venv/bin/python" "$(WHEEL)"; \
-		cp -r tests "$$tmp/"; \
+		uv pip install --quiet --python "$$tmp/venv/bin/python" "$(WHEEL)[$(EXTRAS)]"; \
+		cp -r tests README.md "$$tmp/"; \
 		(cd "$$tmp" && INGOT_POSTGRESQL_WHEEL_TEST=1 venv/bin/python -m unittest discover -s tests -t .); \
 		rm -rf "$$tmp"; \
 	done
@@ -99,4 +112,4 @@ help:  ## Show this help
 		/^##@ / {printf "\n%s\n", substr($$0, 5); next} \
 		/^[a-z][a-zA-Z0-9_-]*:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo
-	@echo "Variables: PYTHONS, AGAINST, VERSION"
+	@echo "Variables: PYTHONS, EXTRAS, AGAINST, VERSION"
