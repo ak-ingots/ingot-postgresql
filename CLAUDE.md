@@ -7,8 +7,9 @@ repeat what README, `docs/` or the ADRs say: link to them.
 
 `ingot-postgresql`: an addon of [Ingots](https://github.com/ak-ingots/ingots),
 the backend of PostgreSQL of
-[ingot-sql](https://github.com/ak-ingots/ingot-sql) on its driver,
-psycopg 3. So far the skeleton; next, its database on the base of ingot-sql.
+[ingot-sql](https://github.com/ak-ingots/ingot-sql) on its driver, psycopg 3:
+its database, `sql.databases.default`, on the base and the pool of
+ingot-sql, and the contract of ingot-sql run against PostgreSQL.
 A library (ADR 0003), Python >= 3.14, part of the
 [ak-ingots](https://github.com/ak-ingots) ecosystem; the meta repository
 `ingots-libs` holds the ecosystem-wide decisions in `docs/adr/`.
@@ -17,7 +18,14 @@ A library (ADR 0003), Python >= 3.14, part of the
 
 - `project.py`: `PostgresqlProject`, with `PostgresqlSettingsUnit` and the configs
   `POSTGRESQL_*` (`settings.py`), `PostgresqlLoggingUnit` (`logging.py`, the
-  logger `ingot_postgresql`).
+  logger `ingot_postgresql`) and `PostgresqlSqlUnit` (`sql/`), each on the
+  class of ingot-sql.
+- `sql/databases/`: `PostgresqlSqlDatabasesUnit`; `base.py`,
+  `PostgresqlDatabase`, the hooks of the base of ingot-sql on psycopg 3;
+  `default.py`, `DefaultPostgresqlDatabase` on `POSTGRESQL_DEFAULT_*`.
+- `tests/test_server.py` runs the contract of ingot-sql against the
+  PostgreSQL of `docker-compose.yml`; `tests/test_readme.py` the README for
+  consumers.
 - `python -m ingot_postgresql` runs the addon on its own (prefix `INGOT`).
 
 ## Commands
@@ -26,10 +34,11 @@ Everything goes through `make` (run `make` alone for the target list); uv
 provides the environments and interpreters.
 
 ```bash
-make check        # what CI runs: lint, test, coverage, wheel-test, cl-check
+make check        # what CI runs: lint, test, coverage, wheel-test, integration, cl-check
 make lint         # black --check, isort --check, flake8, mypy --strict
-make test         # unittest on the working tree
-make coverage     # the same under coverage; fails below 99%
+make test         # unittest on the working tree, the server tests skipped
+make coverage     # the same under coverage, with PostgreSQL in Docker; fails below 99%
+make integration  # tests.test_server against the PostgreSQL of docker-compose.yml
 make wheel-test   # unittest on the built wheel, PYTHONS="3.14 3.15"
 make format       # isort, black
 ```

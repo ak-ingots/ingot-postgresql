@@ -1,0 +1,14 @@
+services:
+  postgresql:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ingot
+      POSTGRES_PASSWORD: "p@ss:w/rd"
+      POSTGRES_DB: ingot
+    ports:
+      - "127.0.0.1:${INGOT_POSTGRESQL_TEST_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ingot", "-d", "ingot"]
+      interval: 1s
+      timeout: 5s
+      retries: 60

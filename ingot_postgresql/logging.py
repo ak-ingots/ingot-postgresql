@@ -1,19 +1,19 @@
-"""The logging unit of the defaults with the logger of the addon."""
+"""The logging unit of ingot-sql with the logger of the addon."""
 
 __all__ = ("PostgresqlLoggingUnit",)
 
 import typing as t
 
-from ingots.defaults.logging import LoggingUnit
+from ingot_sql.logging import SqlLoggingUnit
 
 if t.TYPE_CHECKING:
     from .project import PostgresqlProject
 
 
-class PostgresqlLoggingUnit(LoggingUnit):
+class PostgresqlLoggingUnit(SqlLoggingUnit):
     """
-    The logging unit, with the logger of the addon, ``ingot_postgresql``, at
-    ``POSTGRESQL_LOGGING_LEVEL``.
+    The logging unit of ingot-sql, with the logger of the addon,
+    ``ingot_postgresql``, at ``POSTGRESQL_LOGGING_LEVEL``.
     """
 
     project: "PostgresqlProject"
