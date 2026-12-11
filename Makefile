@@ -57,11 +57,11 @@ installed-test:
 	for py in $(PYTHONS); do \
 		echo "== $(notdir $(WHEEL)) on Python $$py"; \
 		tmp=$$(mktemp -d); \
-		trap 'rm -rf "$$tmp"' EXIT; \
 		uv venv --quiet --python $$py "$$tmp/venv"; \
 		uv pip install --quiet --python "$$tmp/venv/bin/python" "$(WHEEL)[$(EXTRAS)]"; \
 		cp -r tests README.md "$$tmp/"; \
-		(cd "$$tmp" && INGOT_POSTGRESQL_WHEEL_TEST=1 venv/bin/python -m unittest discover -s tests -t .); \
+		(cd "$$tmp" && INGOT_POSTGRESQL_WHEEL_TEST=1 venv/bin/python -m unittest discover -s tests -t .) \
+			|| { rm -rf "$$tmp"; exit 1; }; \
 		rm -rf "$$tmp"; \
 	done
 
