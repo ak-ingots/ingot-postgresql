@@ -2,6 +2,14 @@
 
 <!-- towncrier release notes start -->
 
+## [0.3.0] - 2026-12-11
+### Changed
+- **Breaking:** moved to the statements of `ingot-sql` 0.13: the database no
+  longer compiles a template (`db.compile` is gone), the runners take a
+  `PostgresqlStatement`, built by `PostgresqlTemplate` or by `db.queries.create_template(text)`
+  of `ingot_postgresql.sql.queries`. A template holding a `%`, a quote or a
+  comment is refused: a literal goes as a value, a name as `SqlName`.
+
 ## [0.2.0] - 2026-12-05
 ### Added
 - The database of PostgreSQL on the base of ingot-sql: `PostgresqlProject` on
