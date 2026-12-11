@@ -18,8 +18,8 @@ import unittest
 README = pathlib.Path(__file__).parent.parent / "README.md"
 FILE = re.compile(r"^```python\n# (app/\S+)\n(.*?)^```$", re.M | re.S)
 COMMAND = re.compile(r"^uv run python -m app ([^#\n]*?) *(?:#.*)?$", re.M)
-CONFIG_ROW = re.compile(r"^\| `((?:SQL|MYSQL)_\w+)` \| (?:`([^`]*)`)? *\|", re.M)
-CONFIG_LINE = re.compile(r"^((?:SQL|MYSQL)_\w+) = (.*)$", re.M)
+CONFIG_ROW = re.compile(r"^\| `((?:SQL|POSTGRESQL)_\w+)` \| (?:`([^`]*)`)? *\|", re.M)
+CONFIG_LINE = re.compile(r"^((?:SQL|POSTGRESQL)_\w+) = (.*)$", re.M)
 
 
 class ReadmeTestCase(unittest.TestCase):

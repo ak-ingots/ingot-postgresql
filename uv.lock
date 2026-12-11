@@ -230,7 +230,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ingot-sql", specifier = ">=0.11.0,<0.12" },
+    { name = "ingot-sql", specifier = ">=0.13.0,<0.14" },
     { name = "ingots", specifier = ">=0.39.0,<0.40" },
     { name = "psycopg", specifier = ">=3.3,<4" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'binary'" },
@@ -253,14 +253,14 @@ dev = [
 
 [[package]]
 name = "ingot-sql"
-version = "0.11.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ingots" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/18/1de54f4cbae6b635e4b234cdc05ecfaf37a990c5f6dcf069161ede6260da/ingot_sql-0.11.0.tar.gz", hash = "sha256:b1ca2d68472631ecd3136736e508810f72c17e40aafbc6b73ba690cfef16b3f5", size = 24373, upload-time = "2026-12-05T19:07:42.612Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/24/f9/40ace95514403de7e468b77bd6ec671059cb038cdcbfd09871c8ded34363/ingot_sql-0.13.0.tar.gz", hash = "sha256:a38dde4b370e6c54fd336d1a9fcea9510c2d330ea0eab3d278d24ae5952c3dca", size = 29447, upload-time = "2026-12-11T07:42:01.396Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/72/be7178b817fa3e1d575c4b757bb7d22b29500bed6eac98b4eda3ed2df25b/ingot_sql-0.11.0-py3-none-any.whl", hash = "sha256:5e29cc6b95285a3d6edc06ca889993693b6bcd6c7659fc715ed422117cf6e126", size = 27730, upload-time = "2026-12-05T19:07:41.594Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/25/bfb0081a5074050c95eb20958f2bd955875c82da694e0ae824ad5899cbcf/ingot_sql-0.13.0-py3-none-any.whl", hash = "sha256:056f1f68226c725780688d226899cf50188363f26d83dd0237950b222a480920", size = 32884, upload-time = "2026-12-11T07:42:00.328Z" },
 ]
 
 [[package]]
