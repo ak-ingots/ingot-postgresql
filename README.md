@@ -13,8 +13,8 @@ standard driver of PostgreSQL in Python. An application writes against ingot-sql
 transactions, statements and errors, and binds PostgreSQL once. An addon of
 [Ingots](https://github.com/ak-ingots/ingots).
 
-**Status:** pre-alpha. The database of PostgreSQL, its pool, and the contract of
-ingot-sql passed against PostgreSQL 17.
+**Status:** pre-alpha. The database of PostgreSQL, its pool, `PostgresqlTemplate` of its
+statements, and the contract of ingot-sql passed against PostgreSQL 17.
 
 ## For Consumers
 
@@ -83,18 +83,39 @@ uv run python -m app logging info     # the loggers, ingot_postgresql among them
 
 The statements, the transactions, the rows and the errors are those of
 ingot-sql, [its README](https://github.com/ak-ingots/ingot-sql#readme) tells
-them:
+them. A statement is built from a template of PostgreSQL, `PostgresqlTemplate`,
+declared once, then run by a transaction:
 
 ```python
+from ingot_postgresql.sql.queries import PostgresqlTemplate
+from ingot_sql.sql import SqlName
+
+ADD_USER = PostgresqlTemplate("INSERT INTO {} (name, age) VALUES ({}, {})")
+
 db = await self.project.sql.databases.default
+statement = ADD_USER.build(SqlName("users"), name, age)
 async with db.transaction() as tx:
-    await tx.execute(Sql("INSERT INTO users VALUES ({}, {})", name, age))
+    await tx.execute(statement)
 ```
+
+The statement is a `PostgresqlStatement`: mypy refuses one of another dialect,
+run or given as a fragment. Code written once for any backend takes the same
+`BaseSqlTemplate` from the database, `db.queries.create_template(text)`.
+
+**The text of a template is code of its author alone.** Give the data of
+outside as params, the names as `SqlName`, never by an f-string or a
+concatenation: mypy takes any `str` for a `LiteralString`, and the check of a
+template catches slips, not those. Test each new template on a real database.
 
 PostgreSQL adds a few of its own:
 
 - A value is bound as `%s`, by psycopg, which reads every `%` of the text:
-  the backend doubles a `%` of the text, so that it is itself.
+  a template holding a `%` is refused. Modulo is `MOD()`, a pattern of `LIKE`
+  a value. A `%` of a name is doubled by `PostgresqlTemplate`, so that it is itself.
+- A name is quoted by `"`, a quote of it doubled; a NUL character in it is
+  refused.
+- A text of PostgreSQL holds no NUL character: a `str` holding one is a
+  `SqlDatabaseError` when the statement runs; `bytes` hold it.
 - A lock held by another connection is waited for
   `POSTGRESQL_DEFAULT_LOCK_TIMEOUT` seconds, `lock_timeout` of the session,
   then `SqlTransientError`; so is a serialization failure or a deadlock.

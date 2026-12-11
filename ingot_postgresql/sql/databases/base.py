@@ -16,6 +16,9 @@ from ingot_sql.sql import (
     Statement,
 )
 from ingot_sql.sql.databases import BaseSqlDatabase
+from ingots.puer import Slot
+
+from ..queries import Postgresql, PostgresqlQueriesUnit
 
 Connection: t.TypeAlias = psycopg.AsyncConnection[tuple[t.Any, ...]]
 
@@ -23,14 +26,16 @@ Connection: t.TypeAlias = psycopg.AsyncConnection[tuple[t.Any, ...]]
 TRANSIENT: t.Final = frozenset({"40001", "40P01", "55P03"})
 
 
-class PostgresqlDatabase(BaseSqlDatabase[Connection]):
+class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     """
     A database of PostgreSQL on psycopg 3: the pool of ingot-sql of its
     connections, each in autocommit out of a transaction, a transaction
     begun by ``BEGIN``. A lock held by another connection is waited for
     :meth:`_get_lock_timeout` seconds, ``lock_timeout``, then
     ``SqlTransientError``; the rows of ``fetch_all`` are read by a cursor of the
-    server.
+    server. Its ``queries``, a
+    :class:`~ingot_postgresql.sql.queries.PostgresqlQueriesUnit`, give the
+    ``BaseSqlTemplate`` of PostgreSQL.
 
     It takes its settings from the hooks, which a subclass implements:
     :meth:`_get_host`, :meth:`_get_port`, :meth:`_get_user`,
@@ -39,6 +44,8 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection]):
     """
 
     ROWS_A_BATCH: t.ClassVar[int] = 100
+
+    queries = Slot(PostgresqlQueriesUnit)
 
     _cursors: itertools.count[int]
 
@@ -90,15 +97,6 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection]):
         raise NotImplementedError(f"{type(self).__qualname__}._get_lock_timeout")
 
     @t.override
-    def _escape_literal(self, text: str) -> str:
-        # psycopg reads every % of the text, values or not
-        return text.replace("%", "%%")
-
-    @t.override
-    def _get_placeholder(self, number: int) -> str:
-        return "%s"
-
-    @t.override
     def _is_reusable(self, connection: Connection) -> bool:
         return not (connection.closed or connection.broken)
 
@@ -121,14 +119,16 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection]):
             await connection.execute("ROLLBACK")
 
     @t.override
-    async def _execute(self, connection: Connection, statement: Statement) -> int:
+    async def _execute(
+        self, connection: Connection, statement: Statement[Postgresql, t.Any]
+    ) -> int:
         async with connection.cursor() as cursor:
             await cursor.execute(statement.text, statement.values)
             return cursor.rowcount
 
     @t.override
     async def _fetch_all(
-        self, connection: Connection, statement: Statement
+        self, connection: Connection, statement: Statement[Postgresql, t.Any]
     ) -> AsyncGenerator[tuple[t.Any, ...]]:
         # a named cursor is one of the server, read a batch at a time; it
         # lives in the transaction, closed by the block of fetch_all
@@ -141,7 +141,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection]):
 
     @t.override
     async def _fetch_one(
-        self, connection: Connection, statement: Statement
+        self, connection: Connection, statement: Statement[Postgresql, t.Any]
     ) -> tuple[t.Any, ...] | None:
         # a cursor of the client: one round trip, where one of the server
         # takes three, DECLARE, FETCH and CLOSE

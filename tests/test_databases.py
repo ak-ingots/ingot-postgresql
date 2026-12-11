@@ -1,10 +1,9 @@
-"""The database of PostgreSQL without a server: its errors and its statements."""
+"""The database of PostgreSQL without a server: its errors."""
 
 import unittest
 
 import psycopg
 from ingot_sql.sql import (
-    Sql,
     SqlDatabaseError,
     SqlIntegrityError,
     SqlTransientError,
@@ -54,13 +53,3 @@ class TranslateErrorTestCase(unittest.TestCase):
                 translated = self.translate(error)
                 self.assertIs(type(translated), SqlDatabaseError)
                 self.assertEqual(translated.code, code)
-
-
-class CompileTestCase(unittest.TestCase):
-    def test_a_percent_of_the_text_is_doubled_for_psycopg(self) -> None:
-        sql = Sql("SELECT name FROM users WHERE name LIKE 'a%' AND age >= {}", 18)
-        statement = create_database().compile(sql)
-        self.assertEqual(
-            (statement.text, statement.values),
-            ("SELECT name FROM users WHERE name LIKE 'a%%' AND age >= %s", (18,)),
-        )
