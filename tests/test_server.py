@@ -254,7 +254,7 @@ class StatementsTestCase(ProjectTestCase):
             await tx.execute(create)
             self.assertEqual(await tx.execute(insert), 1)
             self.assertEqual(await tx.fetch_one(select), (1,))
-            self.assertEqual(await tx.fetch_one(stored), (table.name,))
+            self.assertEqual(await tx.fetch_one(stored), (table.get_name(),))
 
     async def test_the_values_of_fragments_reach_their_places(self) -> None:
         db = await self.server.sql.databases.default
