@@ -2,6 +2,11 @@
 
 <!-- towncrier release notes start -->
 
+## [0.4.0] - 2026-12-24
+### Changed
+- On ingots 0.40 and ingot-sql 0.14.
+  The test reads the name of a table by `get_name()`.
+
 ## [0.3.0] - 2026-12-11
 ### Changed
 - **Breaking:** moved to the statements of `ingot-sql` 0.13: the database no
