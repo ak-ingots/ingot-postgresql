@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## [0.5.0] - 2026-12-25
+### Added
+- Added the bootstrap `ingot-postgresql/project`, a project on PostgreSQL: its settings, logging and SQL units, the project, an entry point and a test, flat or as a package.
+
+### Changed
+- On ingots 0.41 and ingot-sql 0.15.
+
 ## [0.4.0] - 2026-12-24
 ### Changed
 - On ingots 0.40 and ingot-sql 0.14.
