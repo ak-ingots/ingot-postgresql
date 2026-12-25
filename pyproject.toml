@@ -22,8 +22,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "ingots>=0.40.0,<0.41",
-    "ingot-sql>=0.14.0,<0.15",
+    "ingots>=0.41.0,<0.42",
+    "ingot-sql>=0.15.0,<0.16",
     "psycopg>=3.3,<4",
 ]
 
@@ -38,6 +38,9 @@ repository = "https://github.com/ak-ingots/ingot-postgresql"
 issues = "https://github.com/ak-ingots/ingot-postgresql/issues"
 changelog = "https://github.com/ak-ingots/ingot-postgresql/blob/main/CHANGELOG.md"
 ecosystem = "https://github.com/ak-ingots/ingots-libs"
+
+[project.entry-points.py_bootstrap]
+ingot-postgresql = "ingot_postgresql.py_bootstrap"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14"]
@@ -62,6 +65,7 @@ dev = [
     "isort",
     "mypy",
     "psycopg[binary]>=3.3,<4",
+    "ak-py-bootstrap>=0.14.0,<0.15",
 ]
 changelog = ["towncrier"]
 

@@ -32,6 +32,10 @@ A library (ADR 0003), Python >= 3.14, part of the
   PostgreSQL of `docker-compose.yml`; `tests/test_readme.py` the README for
   consumers.
 - `python -m ingot_postgresql` runs the addon on its own (prefix `INGOT`).
+- `py_bootstrap/`, the domain `ingot-postgresql` of `bootstrap`: `project/`
+  (`ingot-postgresql/project`, including `ingots/project` and owning its
+  files that differ: `project.py`, `settings.py`, `logging.py`, `sql.py`),
+  its templates are plain, and no tool of the checks reads them (`*.tmpl`).
 
 ## Commands
 

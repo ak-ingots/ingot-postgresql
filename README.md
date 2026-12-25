@@ -79,6 +79,17 @@ uv run python -m app settings list    # the configs, POSTGRESQL_* among them
 uv run python -m app logging info     # the loggers, ingot_postgresql among them
 ```
 
+`ingot-postgresql/project` writes the project of an application on
+PostgreSQL, over `ingots/project` (which it includes, with its `--name` and
+`--parent`): the settings, logging and SQL units over those of the addon, an
+entry point and a test. With no name it is a flat application; with one, a
+package:
+
+```sh
+uvx --from ak-py-bootstrap --with ingot-postgresql bootstrap build ingot-postgresql/project \
+    --name demo-shop --parent shop
+```
+
 ### Use
 
 The statements, the transactions, the rows and the errors are those of
