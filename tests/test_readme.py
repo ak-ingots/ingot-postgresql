@@ -49,6 +49,14 @@ class ReadmeTestCase(unittest.TestCase):
         paths = [path for path, _ in FILE.findall(self.readme)]
         self.assertEqual(paths, ["app/project.py", "app/__main__.py"])
 
+    def test_the_statements_are_shown_as_the_queries_make_them(self) -> None:
+        self.assertNotRegex(
+            self.readme,
+            r"PostgresqlTemplate|BaseSqlTemplate|create_template|(?<!Base)SqlName\b",
+        )
+        self.assertIn(".bind(", self.readme)
+        self.assertIn("%%", self.readme)
+
     def test_the_commands_run(self) -> None:
         commands = COMMAND.findall(self.readme)
         self.assertTrue(commands)

@@ -10,10 +10,10 @@ from collections.abc import AsyncGenerator
 
 import psycopg
 from ingot_sql.sql import (
+    BoundStatement,
     SqlDatabaseError,
     SqlIntegrityError,
     SqlTransientError,
-    Statement,
 )
 from ingot_sql.sql.databases import BaseSqlDatabase
 from ingots.puer import Slot
@@ -35,7 +35,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     ``SqlTransientError``; the rows of ``fetch_all`` are read by a cursor of the
     server. Its ``queries``, a
     :class:`~ingot_postgresql.sql.queries.PostgresqlQueriesUnit`, give the
-    ``BaseSqlTemplate`` of PostgreSQL.
+    marks and the names of PostgreSQL.
 
     It takes its settings from the hooks, which a subclass implements:
     :meth:`_get_host`, :meth:`_get_port`, :meth:`_get_user`,
@@ -120,7 +120,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
 
     @t.override
     async def _execute(
-        self, connection: Connection, statement: Statement[Postgresql, t.Any]
+        self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> int:
         async with connection.cursor() as cursor:
             await cursor.execute(statement.text, statement.values)
@@ -128,7 +128,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
 
     @t.override
     async def _fetch_all(
-        self, connection: Connection, statement: Statement[Postgresql, t.Any]
+        self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> AsyncGenerator[tuple[t.Any, ...]]:
         # a named cursor is one of the server, read a batch at a time; it
         # lives in the transaction, closed by the block of fetch_all
@@ -141,7 +141,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
 
     @t.override
     async def _fetch_one(
-        self, connection: Connection, statement: Statement[Postgresql, t.Any]
+        self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> tuple[t.Any, ...] | None:
         # a cursor of the client: one round trip, where one of the server
         # takes three, DECLARE, FETCH and CLOSE

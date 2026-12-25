@@ -9,8 +9,8 @@ repeat what README, `docs/` or the ADRs say: link to them.
 the backend of PostgreSQL of
 [ingot-sql](https://github.com/ak-ingots/ingot-sql) on its driver, psycopg 3:
 its database, `sql.databases.default`, on the base and the pool of
-ingot-sql, `PostgresqlTemplate`, its `BaseSqlTemplate`, and the contract of ingot-sql run
-against PostgreSQL.
+ingot-sql, its queries unit (the mark `%s`, the quoting of names), and the
+contract of ingot-sql run against PostgreSQL.
 A library (ADR 0003), Python >= 3.14, part of the
 [ak-ingots](https://github.com/ak-ingots) ecosystem; the meta repository
 `ingots-libs` holds the ecosystem-wide decisions in `docs/adr/`.
@@ -24,9 +24,8 @@ A library (ADR 0003), Python >= 3.14, part of the
 - `sql/databases/`: `PostgresqlSqlDatabasesUnit`; `base.py`,
   `PostgresqlDatabase`, the hooks of the base of ingot-sql on psycopg 3;
   `default.py`, `DefaultPostgresqlDatabase` on `POSTGRESQL_DEFAULT_*`.
-- `sql/queries/`: `PostgresqlQueriesUnit`, `db.queries` of a database;
-  `data.py`, the marker `Postgresql` and `PostgresqlStatement`;
-  `template.py`, `PostgresqlTemplate`.
+- `sql/queries/`: `PostgresqlQueriesUnit`, `db.queries` of a database, with
+  the marker `Postgresql` and the alias `PostgresqlStatement`.
 - `tests/test_queries.py` the statements built, with no server;
   `tests/test_server.py` runs the contract of ingot-sql against the
   PostgreSQL of `docker-compose.yml`; `tests/test_readme.py` the README for

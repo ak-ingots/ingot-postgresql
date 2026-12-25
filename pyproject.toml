@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
     "ingots>=0.41.0,<0.42",
-    "ingot-sql>=0.15.0,<0.16",
+    "ingot-sql>=0.16.0,<0.17",
     "psycopg>=3.3,<4",
 ]
 
