@@ -47,7 +47,11 @@ integration:  ## tests.test_server against the PostgreSQL of docker-compose.yml 
 wheel-test: all  ## unittest on the built wheel, once per interpreter in PYTHONS
 	@$(MAKE) --no-print-directory installed-test WHEEL="$$(echo dist/*.whl)"
 
-# The tests of tests/ on WHEEL, once per interpreter in PYTHONS: for `wheel-test`
+# The tests of the bootstraps import ak-py-bootstrap: the same range as the dev
+# group of pyproject.toml.
+TEST_DEPS ?= ak-py-bootstrap>=0.14.0,<0.15
+
+# The tests of tests/ on WHEEL, with TEST_DEPS, once per interpreter in PYTHONS: for `wheel-test`
 # and for the workflow `index-test` of the meta repository, which the `release`
 # workflow calls between TestPyPI and PyPI, on the files it has just published.
 .PHONY: installed-test
@@ -58,7 +62,7 @@ installed-test:
 		echo "== $(notdir $(WHEEL)) on Python $$py"; \
 		tmp=$$(mktemp -d); \
 		uv venv --quiet --python $$py "$$tmp/venv"; \
-		uv pip install --quiet --python "$$tmp/venv/bin/python" "$(WHEEL)[$(EXTRAS)]"; \
+		uv pip install --quiet --python "$$tmp/venv/bin/python" "$(WHEEL)[$(EXTRAS)]" "$(TEST_DEPS)"; \
 		cp -r tests README.md "$$tmp/"; \
 		(cd "$$tmp" && INGOT_POSTGRESQL_WHEEL_TEST=1 venv/bin/python -m unittest discover -s tests -t .) \
 			|| { rm -rf "$$tmp"; exit 1; }; \
