@@ -13,8 +13,8 @@ standard driver of PostgreSQL in Python. An application writes against ingot-sql
 transactions, statements and errors, and binds PostgreSQL once. An addon of
 [Ingots](https://github.com/ak-ingots/ingots).
 
-**Status:** pre-alpha. The database of PostgreSQL, its pool, `PostgresqlTemplate` of its
-statements, and the contract of ingot-sql passed against PostgreSQL 17.
+**Status:** pre-alpha. The database of PostgreSQL, its pool, its queries, and
+the contract of ingot-sql passed against PostgreSQL 17.
 
 ## For Consumers
 
@@ -94,37 +94,45 @@ uvx --from ak-py-bootstrap --with ingot-postgresql bootstrap build ingot-postgre
 
 The statements, the transactions, the rows and the errors are those of
 ingot-sql, [its README](https://github.com/ak-ingots/ingot-sql#readme) tells
-them. A statement is built from a template of PostgreSQL, `PostgresqlTemplate`,
-declared once, then run by a transaction:
+them. A statement is a text made once, `Statement`, then bound to the values of
+each call and run by a transaction. Code of PostgreSQL alone writes the text as
+psycopg takes it:
 
 ```python
-from ingot_postgresql.sql.queries import PostgresqlTemplate
-from ingot_sql.sql import SqlName
+from ingot_postgresql.sql.databases import PostgresqlDatabase
+from ingot_postgresql.sql.queries import PostgresqlStatement
+from ingot_sql.sql import SqlIntegrityError, Statement
 
-ADD_USER = PostgresqlTemplate("INSERT INTO {} (name, age) VALUES ({}, {})")
+ADD_USER: PostgresqlStatement[str, int] = Statement(
+    "INSERT INTO users (name, age) VALUES (%s, %s)"
+)
 
-db = await self.project.sql.databases.default
-statement = ADD_USER.build(SqlName("users"), name, age)
-async with db.transaction() as tx:
-    await tx.execute(statement)
+
+async def add_user(db: PostgresqlDatabase, name: str, age: int) -> bool:
+    try:
+        async with db.transaction() as tx:
+            await tx.execute(ADD_USER.bind(name, age))
+    except SqlIntegrityError:
+        return False  # the name is taken
+    return True
 ```
 
-The statement is a `PostgresqlStatement`: mypy refuses one of another dialect,
-run or given as a fragment. Code written once for any backend takes the same
-`BaseSqlTemplate` from the database, `db.queries.create_template(text)`.
+mypy refuses a statement of another dialect, one not bound, and values of
+another type or number. The error is caught around the block of the
+transaction, never within it: PostgreSQL would turn the commit into a rollback,
+with no error. Code written once for any backend takes the marks and the names
+from the database, `db.queries.generate_placeholders()` and
+`db.queries.quote_name(name)`.
 
-**The text of a template is code of its author alone.** Give the data of
-outside as params, the names as `SqlName`, never by an f-string or a
-concatenation: mypy takes any `str` for a `LiteralString`, and the check of a
-template catches slips, not those. Test each new template on a real database.
+What is of PostgreSQL:
 
-PostgreSQL adds a few of its own:
-
-- A value is bound as `%s`, by psycopg, which reads every `%` of the text:
-  a template holding a `%` is refused. Modulo is `MOD()`, a pattern of `LIKE`
-  a value. A `%` of a name is doubled by `PostgresqlTemplate`, so that it is itself.
-- A name is quoted by `"`, a quote of it doubled; a NUL character in it is
-  refused.
+- A value is bound as `%s`, by psycopg, which reads every `%` of the text: a
+  literal `%` of a text is written `%%`, with values or none (`LIKE 'b%%'`),
+  and a pattern is better a value, `LIKE %s` with `"b%"`.
+- A mark is never put in quotes: `WHERE name = %s` is right, `WHERE name = '%s'`
+  is not.
+- A name goes through `db.queries.quote_name`: it is quoted by `"`, a quote of
+  it doubled and a `%` too; a NUL character in it is `SqlStatementError`.
 - A text of PostgreSQL holds no NUL character: a `str` holding one is a
   `SqlDatabaseError` when the statement runs; `bytes` hold it.
 - A lock held by another connection is waited for
@@ -137,7 +145,11 @@ PostgreSQL adds a few of its own:
 - A connection that fails, refused, lost, or its password wrong, is
   `SqlTransientError` with no code: libpq tells them apart by the text of
   its message alone.
-- `tx.connection` is the `psycopg.AsyncConnection`.
+- A statement carries 65535 values at most. For more, bind a list as one value,
+  `WHERE uid = ANY(%s)`.
+- `tx.connection` is the `psycopg.AsyncConnection`. Run on it, a text with `%%`
+  and no values takes an empty tuple, `execute(text, ())`: psycopg leaves the
+  `%%` as it is otherwise.
 
 ### Configs
 
