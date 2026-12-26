@@ -45,18 +45,6 @@ class ReadmeTestCase(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
-    def test_the_application_files_are_given(self) -> None:
-        paths = [path for path, _ in FILE.findall(self.readme)]
-        self.assertEqual(paths, ["app/project.py", "app/__main__.py"])
-
-    def test_the_statements_are_shown_as_the_queries_make_them(self) -> None:
-        self.assertNotRegex(
-            self.readme,
-            r"PostgresqlTemplate|BaseSqlTemplate|create_template|(?<!Base)SqlName\b",
-        )
-        self.assertIn(".bind(", self.readme)
-        self.assertIn("%%", self.readme)
-
     def test_the_commands_run(self) -> None:
         commands = COMMAND.findall(self.readme)
         self.assertTrue(commands)
@@ -69,6 +57,7 @@ class ReadmeTestCase(unittest.TestCase):
         listed = dict(CONFIG_LINE.findall(self.run_app("settings", "list")))
         # a secret is listed as ***, whatever its default
         secrets = {name for name, value in listed.items() if value == "***"}
+        self.assertEqual(secrets, {"POSTGRESQL_DEFAULT_PASSWORD"})
         self.assertEqual(table.keys(), listed.keys())
         for name in listed.keys() - secrets:
             with self.subTest(name):

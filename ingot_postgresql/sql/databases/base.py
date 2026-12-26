@@ -22,9 +22,6 @@ from ..queries import Postgresql, PostgresqlQueriesUnit
 
 Connection: t.TypeAlias = psycopg.AsyncConnection[tuple[t.Any, ...]]
 
-# a serialization failure, a deadlock, a lock not taken in time
-TRANSIENT: t.Final = frozenset({"40001", "40P01", "55P03"})
-
 
 class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     """
@@ -156,9 +153,10 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
         code = error.sqlstate or ""
         if isinstance(error, psycopg.IntegrityError):
             return SqlIntegrityError.for_code("a constraint refused the change", code)
+        # a deadlock, a lock not taken in time, a serialization failure; and
         # libpq fails a connection, refused, lost or its password wrong, with
         # no SQLSTATE: by the text alone could they be told apart
-        if code in TRANSIENT or isinstance(error, psycopg.OperationalError):
+        if isinstance(error, psycopg.OperationalError):
             return SqlTransientError.for_code("the database is unavailable", code)
         return SqlDatabaseError.for_code("the database refused the statement", code)
 

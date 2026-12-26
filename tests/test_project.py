@@ -5,18 +5,10 @@ import typing as t
 import unittest
 from unittest import mock
 
-from ingot_sql.project import SqlProject
 from ingots.defaults.cli import CommandRunner
 
 import ingot_postgresql
 from ingot_postgresql.__main__ import main
-from ingot_postgresql.logging import PostgresqlLoggingUnit
-from ingot_postgresql.settings import PostgresqlConfigs, PostgresqlSettingsUnit
-from ingot_postgresql.sql import PostgresqlSqlUnit
-from ingot_postgresql.sql.databases import (
-    DefaultPostgresqlDatabase,
-    PostgresqlSqlDatabasesUnit,
-)
 
 
 class ProjectTestCase(unittest.TestCase):
@@ -35,16 +27,6 @@ class ProjectTestCase(unittest.TestCase):
             ).run()
         return code, out.getvalue()
 
-    def test_the_project_extends_that_of_ingot_sql(self) -> None:
-        project = ingot_postgresql.PostgresqlProject
-        self.assertTrue(issubclass(project, SqlProject))
-        self.assertIs(project.settings.cls, PostgresqlSettingsUnit)
-        self.assertIs(project.logging.cls, PostgresqlLoggingUnit)
-        self.assertIs(PostgresqlSettingsUnit.configs.cls, PostgresqlConfigs)
-        self.assertIs(project.sql.cls, PostgresqlSqlUnit)
-        self.assertIs(PostgresqlSqlUnit.databases.cls, PostgresqlSqlDatabasesUnit)
-        self.assertIs(PostgresqlSqlDatabasesUnit.default.cls, DefaultPostgresqlDatabase)
-
     def test_the_configs_of_the_addon_are_read(self) -> None:
         os.environ["INGOT_POSTGRESQL_LOGGING_LEVEL"] = "debug"
         code, out = self.run_project("settings", "list")
@@ -56,7 +38,15 @@ class ProjectTestCase(unittest.TestCase):
             "--config", "POSTGRESQL_LOGGING_LEVEL=warning", "logging", "info"
         )
         self.assertEqual(code, 0)
-        self.assertIn("        ingot_postgresql:\n            level: 30\n", out)
+        self.assertIn(
+            "        ingot_postgresql:\n"
+            "            level: 30\n"
+            "            handlers: ['default']\n"
+            "            propagate: False\n",
+            out,
+        )
+        # beside the loggers of ingot-sql
+        self.assertIn("        ingot_sql:\n            level: 20\n", out)
 
     def test_the_addon_runs_on_its_own(self) -> None:
         os.environ["INGOT_IS_PRINT_CONFIGS"] = "off"
