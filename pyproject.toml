@@ -22,8 +22,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "ingots>=0.41.0,<0.42",
-    "ingot-sql>=0.16.0,<0.17",
+    "ingots>=0.42.0,<0.43",
+    "ingot-sql>=0.17.0,<0.18",
     "psycopg>=3.3,<4",
 ]
 
