@@ -119,8 +119,9 @@ async def add_user(db: PostgresqlDatabase, name: str, age: int) -> bool:
 
 mypy refuses a statement of another dialect, one not bound, and values of
 another type or number. The error is caught around the block of the
-transaction, never within it: PostgreSQL would turn the commit into a rollback,
-with no error. Code written once for any backend takes the marks and the names
+transaction, never within it: PostgreSQL refuses the statements that follow, and
+the commit is a `SqlDatabaseError` of code `25P02`, all of the block rolled
+back. Code written once for any backend takes the marks and the names
 from the database, `db.queries.generate_placeholders()` and
 `db.queries.quote_name(name)`.
 
@@ -145,9 +146,12 @@ What is of PostgreSQL:
 - A connection that fails, refused, lost, or its password wrong, is
   `SqlTransientError` with no code: libpq tells them apart by the text of
   its message alone.
-- A statement carries 65535 values at most. For more, bind a list as one value,
+- A statement carries 65535 values at most, `SqlStatementError` over it. For
+  more, bind a list as one value,
   `WHERE uid = ANY(%s)`.
-- `tx.connection` is the `psycopg.AsyncConnection`. Run on it, a text with `%%`
+- `tx.connection` is the `psycopg.AsyncConnection`. The transaction is not to be
+  ended by it, `ROLLBACK` or `COMMIT`: the block then ends by a
+  `SqlDatabaseError`. Run on it, a text with `%%`
   and no values takes an empty tuple, `execute(text, ())`: psycopg leaves the
   `%%` as it is otherwise.
 
