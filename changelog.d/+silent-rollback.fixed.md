@@ -1,1 +1,0 @@
-A transaction whose block caught an error of a statement, or ended it by hand, `ROLLBACK` or `COMMIT` on `tx.connection`, raises `SqlDatabaseError` at its commit: PostgreSQL rolled the rows back in silence.
