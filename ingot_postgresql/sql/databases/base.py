@@ -13,6 +13,7 @@ from ingot_sql.sql import (
     BoundStatement,
     SqlDatabaseError,
     SqlIntegrityError,
+    SqlStatementError,
     SqlTransientError,
 )
 from ingot_sql.sql.databases import BaseSqlDatabase
@@ -21,6 +22,8 @@ from ingots.puer import Slot
 from ..queries import Postgresql, PostgresqlQueriesUnit
 
 Connection: t.TypeAlias = psycopg.AsyncConnection[tuple[t.Any, ...]]
+
+MAX_VALUES: t.Final = 65535  # the protocol counts them by 16 bits
 
 
 class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
@@ -107,6 +110,17 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
 
     @t.override
     async def _commit(self, connection: Connection) -> None:
+        # after an error COMMIT is a rollback, and PostgreSQL tells no error
+        status = connection.info.transaction_status
+        if status == psycopg.pq.TransactionStatus.INERROR:
+            raise SqlDatabaseError.for_code(
+                "a statement of the transaction failed, nothing is committed",
+                "25P02",  # in_failed_sql_transaction
+            )
+        if status == psycopg.pq.TransactionStatus.IDLE:
+            raise SqlDatabaseError.for_code(
+                "the transaction was ended within its block", ""
+            )
         await connection.execute("COMMIT")
 
     @t.override
@@ -119,6 +133,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     async def _execute(
         self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> int:
+        _check_values(statement)
         async with connection.cursor() as cursor:
             await cursor.execute(statement.text, statement.values)
             return cursor.rowcount
@@ -127,6 +142,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     async def _fetch_all(
         self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> AsyncGenerator[tuple[t.Any, ...]]:
+        _check_values(statement)
         # a named cursor is one of the server, read a batch at a time; it
         # lives in the transaction, closed by the block of fetch_all
         name = f"ingot_sql_{next(self._cursors)}"
@@ -140,6 +156,7 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
     async def _fetch_one(
         self, connection: Connection, statement: BoundStatement[Postgresql]
     ) -> tuple[t.Any, ...] | None:
+        _check_values(statement)
         # a cursor of the client: one round trip, where one of the server
         # takes three, DECLARE, FETCH and CLOSE
         async with connection.cursor() as cursor:
@@ -172,4 +189,12 @@ class PostgresqlDatabase(BaseSqlDatabase[Connection, Postgresql]):
             connect_timeout=max(1, math.ceil(self._get_timeout())),
             options=f"-c lock_timeout={lock}",
             autocommit=True,
+        )
+
+
+def _check_values(statement: BoundStatement[Postgresql]) -> None:
+    # psycopg tells it as a connection lost, an error to try again
+    if len(statement.values) > MAX_VALUES:
+        raise SqlStatementError.for_statement(
+            f"{len(statement.values)} values, {MAX_VALUES} at most", statement
         )

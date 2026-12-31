@@ -17,7 +17,9 @@ import psycopg
 from ingot_sql.project import SqlProject
 from ingot_sql.sql import (
     BoundStatement,
+    SqlDatabaseError,
     SqlIntegrityError,
+    SqlStatementError,
     SqlTransientError,
     Statement,
 )
@@ -125,6 +127,69 @@ class PostgresqlDatabaseTestCase(SqlDatabaseContract, ProjectTestCase):
         ):
             self.assertEqual(await one.fetch_one(ONE), (1,))
             self.assertEqual(await two.fetch_one(ONE), (1,))
+
+    async def test_a_commit_after_an_error_caught_is_refused(self) -> None:
+        async with self.db.transaction() as tx:
+            opened = tx.connection
+            await self._add(tx, "al", 30)
+        with self.assertRaises(SqlDatabaseError) as raised:
+            async with self.db.transaction() as tx:
+                await self._add(tx, "bo", 30)
+                with contextlib.suppress(SqlIntegrityError):
+                    await self._add(tx, "al", 30)
+        self.assertIs(type(raised.exception), SqlDatabaseError)
+        self.assertEqual(raised.exception.code, "25P02")
+        self.assertEqual(await self._get_names(), ["al"])
+        # the connections stay in the pool, out of any transaction
+        async with self.db.transaction() as one, self.db.transaction() as two:
+            self.assertIn(opened, (one.connection, two.connection))
+            for tx in (one, two):
+                self.assertEqual(await tx.fetch_one(ONE), (1,))
+
+    async def test_a_transaction_ended_by_hand_is_told(self) -> None:
+        for command in ("ROLLBACK", "COMMIT"):
+            with self.subTest(command):
+                with self.assertRaises(SqlDatabaseError) as raised:
+                    async with self.db.transaction() as tx:
+                        await tx.connection.execute(command)
+                self.assertIs(type(raised.exception), SqlDatabaseError)
+
+    async def test_an_error_undone_by_a_savepoint_does_not_stop_the_commit(
+        self,
+    ) -> None:
+        async with self.db.transaction() as tx:
+            await self._add(tx, "al", 30)
+            await tx.connection.execute("SAVEPOINT one")
+            with contextlib.suppress(SqlIntegrityError):
+                await self._add(tx, "al", 30)
+            await tx.connection.execute("ROLLBACK TO SAVEPOINT one")
+        self.assertEqual(await self._get_names(), ["al"])
+
+    async def test_more_values_than_a_statement_carries_are_refused(self) -> None:
+        def count(values: int) -> BoundStatement[Postgresql]:
+            marks = ", ".join(["%s"] * values)
+            return BoundStatement[Postgresql](
+                text=f"SELECT 1 WHERE 1 IN ({marks})", values=(1,) * values
+            )
+
+        async with self.db.transaction() as tx:
+            self.assertEqual(await tx.fetch_one(count(65535)), (1,))
+            with self.assertRaises(SqlStatementError):
+                await tx.fetch_one(count(65536))
+            with self.assertRaises(SqlStatementError):
+                await tx.execute(count(65536))
+            with self.assertRaises(SqlStatementError):
+                async with tx.fetch_all(count(65536)) as rows:
+                    await anext(rows)
+            secrets = BoundStatement[Postgresql](
+                text="SELECT 1", values=("s3cret",) * 65536
+            )
+            with self.assertRaises(SqlStatementError) as raised:
+                await tx.execute(secrets)
+            self.assertIs(raised.exception.sql, secrets)
+            self.assertNotIn("s3cret", f"{raised.exception} {raised.exception!r}")
+            # refused before the server: the transaction goes on
+            self.assertEqual(await tx.fetch_one(ONE), (1,))
 
     async def test_a_commit_refused_rolls_back_and_frees_the_connection(self) -> None:
         # a constraint deferred is refused by COMMIT, which ends the transaction
