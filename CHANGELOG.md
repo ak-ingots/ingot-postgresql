@@ -2,6 +2,14 @@
 
 <!-- towncrier release notes start -->
 
+## [0.7.0] - 2026-12-31
+### Changed
+- A statement of more than 65535 values is refused by `SqlStatementError`, no more `SqlTransientError`.
+- Moved on to ingots 0.43 and ingot-sql 0.18.
+
+### Fixed
+- A transaction whose block caught an error of a statement, or ended it by hand, `ROLLBACK` or `COMMIT` on `tx.connection`, raises `SqlDatabaseError` at its commit: PostgreSQL rolled the rows back in silence.
+
 ## [0.6.0] - 2026-12-26
 ### Changed
 - **Breaking:** on ingot-sql 0.17, whose statements it takes ([changelog](https://github.com/ak-ingots/ingot-sql/blob/main/CHANGELOG.md)): a text made once and bound to the values of each call.
